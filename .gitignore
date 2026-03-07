@@ -1,0 +1,10 @@
+__pycache__/
+
+.venv/
+
+.env
+.env.*
+
+# added raw data into the repo to make sure repo can cloned and executed directly
+# data/raw/
+data/processed/
