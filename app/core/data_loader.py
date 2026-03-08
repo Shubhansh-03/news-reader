@@ -89,9 +89,7 @@ def load_raw_documents(newsgroups_dir: Path = NEWSGROUPS_DIR) -> list[dict]:
 
     return documents
 
-
-# TODO: change force to False after testing
-def load_and_preprocess(force: bool = True) -> list[dict]:
+def load_and_preprocess(force: bool = False) -> list[dict]:
     out_path = Path(settings.PROCESSED_DOCS_PATH)
 
     if out_path.exists() and not force:
