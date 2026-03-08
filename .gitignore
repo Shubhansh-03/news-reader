@@ -8,3 +8,7 @@ __pycache__/
 # added raw data into the repo to make sure repo can cloned and executed directly
 # data/raw/
 data/processed/
+
+faiss_index/
+*.pkl
+*.faiss
