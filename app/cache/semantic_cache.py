@@ -12,11 +12,10 @@ from app.core.config import settings
 
 @dataclass
 class CacheEntry:
-
-    embedding: np.ndarray  # shape (DIM,), L2-normalised
-    query: str  # original query text
-    result: str  # stored answer
-    cluster_id: int  # dominant GMM cluster
+    embedding: np.ndarray
+    query: str
+    result: str
+    cluster_id: int
     timestamp: float = field(default_factory=time.time)
 
     def similarity(self, other_embedding: np.ndarray) -> float:
@@ -25,7 +24,6 @@ class CacheEntry:
 
 @dataclass
 class CacheLookupResult:
-
     hit: bool
     result: Optional[str] = None
     matched_query: Optional[str] = None

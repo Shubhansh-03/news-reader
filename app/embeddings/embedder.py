@@ -1,18 +1,3 @@
-"""
-app/embeddings/embedder.py
---------------------------
-Thin wrapper around sentence-transformers for consistent encode() interface.
-
-Model choice — all-MiniLM-L6-v2:
-- 384-dim output: small enough for FAISS flat index, rich enough for GMM
-- Trained on 1B+ sentence pairs; strong cosine-similarity alignment
-- ~5x faster than all-mpnet-base-v2 with ~3% lower accuracy on STS benchmarks
-  — an acceptable trade-off for a news-retrieval task running on CPU
-
-The embedder is a singleton (module-level instance) so the model is loaded
-once and reused across the API request lifecycle.
-"""
-
 from __future__ import annotations
 
 import numpy as np
