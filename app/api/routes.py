@@ -1,9 +1,20 @@
 from fastapi import APIRouter
+from fastapi.responses import RedirectResponse
 from app.models.schemas import QueryRequest, QueryResponse, CacheStats
 from app.services.query_service import process_query
 from app.cache.semantic_cache import get_cache
 
 router = APIRouter()
+
+
+@router.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url="/docs")
+
+
+@router.get("/health")
+def health() -> dict:
+    return {"status": "ok", "message": "Service is healthy"}
 
 @router.post("/query", response_model=QueryResponse)
 def query(request: QueryRequest) -> QueryResponse:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from app.cache.semantic_cache import SemanticCache, CacheLookupResult, get_cache
 from app.clustering.gmm_clustering import FuzzyClustering, get_clustering
 from app.embeddings.embedder import Embedder, get_embedder
@@ -38,16 +39,19 @@ class QueryService:
         self._cache = cache
 
     def query(self, query_text: str) -> QueryResponse:
-        # 1. Embed the query
-        embedding = self._embedder.encode_single(query_text)
+        # 1. Embed the query with asymmetric query prefix (search_query: ...)
+        embedding = self._embedder.encode_query(query_text)
 
-        # 2. Find dominant cluster (used for cache bucket lookup)
+        # 2. Find dominant cluster (GMM routes via native 64D Matryoshka subvector)
         cluster_id = int(self._clustering.dominant_cluster(embedding.reshape(1, -1))[0])
 
         # 3. Check cache
+        cache_start = time.perf_counter()
         cache_result: CacheLookupResult = self._cache.lookup(embedding, cluster_id)
 
         if cache_result.hit:
+            fetch_time = time.perf_counter() - cache_start
+            print(f"[Cache HIT] Time taken to fetch document: {fetch_time * 1000:.2f} ms ({fetch_time:.4f} s)")
             return QueryResponse(
                 query=query_text,
                 cache_hit=True,
@@ -58,8 +62,11 @@ class QueryService:
             )
 
         # 4. Cache miss — retrieve from vector store
+        miss_start = time.perf_counter()
         docs = self._store.search(embedding, top_k=TOP_K)
         result = _format_result(docs)
+        fetch_time = time.perf_counter() - miss_start
+        print(f"[Cache MISS] Time taken to fetch document: {fetch_time * 1000:.2f} ms ({fetch_time:.4f} s)")
 
         # 5. Store in cache for future queries
         self._cache.store(

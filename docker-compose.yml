@@ -3,7 +3,12 @@ services:
     build: .
     ports:
       - "8000:8000"
+    environment:
+      - OFFLINE_MODE=true
+      - HF_HUB_OFFLINE=1
+      - TRANSFORMERS_OFFLINE=1
     volumes:
       - ./faiss_index:/app/faiss_index
       - ./data/processed:/app/data/processed
+      - ./models:/app/models
     restart: unless-stopped

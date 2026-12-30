@@ -7,22 +7,25 @@ from collections import defaultdict, Counter
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import settings, PROCESSED_DIR
-from app.clustering.gmm_clustering import FuzzyClustering, N_PCA_COMPONENTS
+from app.clustering.gmm_clustering import FuzzyClustering, N_MRL_COMPONENTS
 from app.core.data_loader import load_and_preprocess
 
 EMBEDDINGS_PATH = PROCESSED_DIR / "embeddings.npy"
 
 
 def bic_aic_sweep(embeddings: np.ndarray, k_range: range) -> None:
-    from sklearn.decomposition import PCA
     from sklearn.mixture import GaussianMixture
 
-    print("\nBIC / AIC sweep — fitting GMM for k in", list(k_range))
+    print(
+        f"\nBIC / AIC sweep on Matryoshka subvectors ({N_MRL_COMPONENTS}D) — fitting GMM for k in",
+        list(k_range),
+    )
     print(f"{'k':>4}  {'BIC':>12}  {'AIC':>12}")
     print("-" * 32)
 
-    pca = PCA(n_components=N_PCA_COMPONENTS, random_state=settings.CLUSTER_RANDOM_STATE)
-    reduced = pca.fit_transform(embeddings)
+    # Native MRL subvector slicing (eliminates external PCA)
+    sliced = embeddings[:, :N_MRL_COMPONENTS]
+    reduced = sliced / np.maximum(np.linalg.norm(sliced, axis=1, keepdims=True), 1e-12)
 
     best_bic_k, best_bic = None, float("inf")
 

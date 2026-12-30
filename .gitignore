@@ -12,3 +12,5 @@ data/processed/
 faiss_index/
 *.pkl
 *.faiss
+
+models/

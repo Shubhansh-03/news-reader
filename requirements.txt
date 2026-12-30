@@ -12,6 +12,7 @@ matplotlib
 
 sentence-transformers
 torch
+einops
 
 faiss-cpu
 

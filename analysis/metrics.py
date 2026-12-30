@@ -93,6 +93,6 @@ def find_elbow(values: list[float]) -> int:
 
     # Perpendicular distance from each point to the line
     vecs = coords_norm - coords_norm[0]
-    dists = np.abs(np.cross(line_vec_norm, vecs))
+    dists = np.abs(line_vec_norm[0] * vecs[:, 1] - line_vec_norm[1] * vecs[:, 0])
 
     return int(np.argmax(dists))

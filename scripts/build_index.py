@@ -27,7 +27,7 @@ def main() -> None:
     embedder = Embedder()
     embeddings = embedder.encode(
         texts,
-        batch_size=64,
+        batch_size=settings.EMBEDDING_BATCH_SIZE,
         show_progress=True,
     )
     print(f"Embeddings shape: {embeddings.shape}  dtype: {embeddings.dtype}")

@@ -43,27 +43,35 @@ The system has four parts that build on each other:
 
 ## Getting started
 
-The raw data is committed to the repository so there is no download step. You
-just need to install dependencies, run two build scripts that create the vector
-index and clustering model, and then start the server.
-```bash
-git clone <your-repo-url>
-cd news-reader
+The raw data and embedding model are configured to run completely offline without internet connectivity.
 
+You can start everything directly with the runner script:
+```bash
+./run.sh
+```
+
+Or manually:
+```bash
 python -m venv .venv
 source .venv/bin/activate
 
+# Install dependencies if not already installed
 pip install -r requirements.txt
 
+# Run offline index creation and clustering pipeline
 python scripts/build_index.py
 python scripts/run_clustering.py
+
+# Start the API offline
+uvicorn app.main:app --reload
 ```
 
-
-Start the API:
-uvicorn app.main:app --reload
-
 The server will be running at `http://localhost:8000`.
+
+### Offline Execution & Model Storage
+- **Local Model**: Saved in `models/nomic-embed-text-v1.5/` with tokenizer and weights.
+- **Offline Mode**: Enabled by default (`OFFLINE_MODE=true`), setting `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` so neither the server nor the training scripts make external requests.
+- **Initial Download (if setting up on a new machine)**: If the local model directory is ever missing on a new machine, run `python scripts/download_model.py` once while online.
 
 ---
 
@@ -91,8 +99,11 @@ replies or blank acknowledgements with no semantic content worth indexing. Long
 posts are truncated at 2000 characters because the embedding model has a 512
 token context window and content beyond that point is not captured anyway.
 
-The cleaned documents are embedded using `all-MiniLM-L6-v2`, a
-sentence-transformer model that produces 384-dimensional vectors.
+The cleaned documents are embedded using `nomic-ai/nomic-embed-text-v1.5`, an
+asymmetric embedding model supporting Matryoshka Representation Learning (MRL).
+It produces 768-dimensional vectors with task-specific prefixes (`search_document: `
+for corpus posts and `search_query: ` for incoming search queries) and allows native
+subvector slicing down to 64 dimensions with negligible fidelity loss.
 
 ### Part 2 — Fuzzy clustering
 
@@ -133,15 +144,12 @@ cluster counts from 5 to 35 and evaluates each using four independent metrics:
   stops being worth the cost in model complexity.
 
 
-For the final production model, raw 384-dimensional embeddings are reduced to
-64 dimensions using PCA before GMM fitting. This is the same approach as the
-LSA step in standard TF-IDF clustering pipelines — GMM covariance estimation
-becomes unstable in very high dimensions, and PCA in combination with diagonal
-covariance keeps it tractable while retaining around 90% of the variance.
-Diagonal covariance is used rather than full because in a 64-dimensional
-PCA-rotated space the features are already largely decorrelated, making the
-independence assumption reasonable and reducing the parameter count
-significantly.
+For the production model, we leverage **Matryoshka Representation Learning (MRL)**:
+the 768-dimensional embeddings are natively sliced to their leading 64 dimensions
+(`vec[:64]`) and normalized. This completely eliminates the need for an external,
+lossy PCA compression model. The GMM fits directly on these 64-dimensional learned
+subvectors, keeping covariance estimation stable and computationally tractable while
+retaining the full 768-dimensional embeddings for high-resolution FAISS retrieval.
 
 For each document the GMM produces a vector of probabilities across all
 clusters. A post firmly in one topic might look like [0.0, 0.0, 0.91, 0.0,
@@ -203,9 +211,13 @@ All tuneable values are in `app/core/config.py` and can be overridden via a
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Sentence-transformer model name |
-| `N_CLUSTERS` | `20` | Number of GMM components (update after running analysis) |
-| `CACHE_SIMILARITY_THRESHOLD` | `0.75` | Cosine similarity threshold for cache hits |
+| `OFFLINE_MODE` | `true` | When true, forces offline execution and disables external network requests |
+| `LOCAL_MODEL_PATH` | `models/nomic-embed-text-v1.5` | Path to local offline embedding model directory |
+| `EMBEDDING_MODEL` | `models/nomic-embed-text-v1.5` | Asymmetric MRL embedding model (falls back to HuggingFace ID if missing) |
+| `EMBEDDING_DIM` | `768` | Full embedding dimension for FAISS retrieval |
+| `MRL_DIM` | `64` | Matryoshka subvector dimension for GMM clustering |
+| `N_CLUSTERS` | `35` | Number of GMM components |
+| `CACHE_SIMILARITY_THRESHOLD` | `0.70` | Cosine similarity threshold for cache hits |
 | `MIN_DOC_LENGTH` | `50` | Minimum character length after cleaning |
 | `MAX_DOC_LENGTH` | `2000` | Maximum character length before truncation |
 | `DEBUG` | `false` | FastAPI debug mode |
